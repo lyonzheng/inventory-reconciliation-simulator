@@ -1,7 +1,3 @@
-# Inventory Reconciliation Simulator v0.1
+# Inventory Reconciliation Simulator v0.2
 
-Offline static HTML/CSS/JavaScript simulator of the bilingual inventory reconciliation workflow. Open `index.html` directly in a browser. No Python, backend, installation or network connection required. For GitHub Pages select main / root in Settings > Pages.
-
-Features: synthetic product search, quantity and weight entry, verification, navigation, simulated adjustment preview and CSV export. Changes are held in memory and reset on reload. No real posting, database access or company records. The interface and accounting behavior are approximations, not verified K-Tech compatibility. The earlier Python prototype is retained for reference.
-
-Never upload company records to this public repository.
+Static offline simulator. Open index.html or deploy main/root with GitHub Pages. Reconciliation-only layout based on sampled demo frames at 4:30–9:00: compact grid, search, count and weight cells, OK flags, lower totals, navigation and simulated posting dialog. 2,000 invented products; browser-local count persistence. F3/F5 and Enter navigation are simulator approximations, not verified native K-Tech shortcuts. Posting never changes balances. No real company data, server access, or external dependencies. Do not commit company data to this public repository. Browser testing remains pending.
