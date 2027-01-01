@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "snapshot": "database.json",
+  "sources": [
+    {
+      "path": "database.json",
+      "sections": [
+        "schema",
+        "products",
+        "history",
+        "transactionDrafts",
+        "archivedEdits",
+        "seq"
+      ]
+    }
+  ]
+}
