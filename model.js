@@ -3,6 +3,9 @@
 const InventoryModel=(()=>{
 const storageKey="inventory-simulator-v04",legacyKey="inventory-simulator-v02", fields=["name","category","packaging","unitWeight","cost","prices","sys","inv","sw","iw","count","weight","ok"];
 const clone=x=>JSON.parse(JSON.stringify(x));
+const baseSections=new Set(["schema","products","history","transactionDrafts","archivedEdits","seq"]);
+const safeSection=k=>/^[A-Za-z][A-Za-z0-9_]*$/.test(k)&&!["constructor","prototype","__proto__"].includes(k);
+function extensionSections(state){return Object.fromEntries(Object.entries(state).filter(([k])=>!baseSections.has(k)&&safeSection(k)).map(([k,v])=>[k,clone(v)]));}
 const number=(n,min=0,max=2e9)=>typeof n==="number"&&Number.isFinite(n)&&n>=min&&n<=max;
 const text=(s,max)=>typeof s==="string"&&s.trim().length>0&&s.length<=max;
 function valid(field,v){
@@ -21,21 +24,22 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function create(records,storage,clock=()=>new Date().toISOString()){
  const defaults=records.map(r=>({...clone(r),count:null,weight:null,ok:false}));
  const items=clone(defaults), lookup=new Map(items.map(x=>[x.code,x]));
- let history=[],transactionDrafts=[],archivedEdits=[], warning=false,seq=0;const subscribers=new Set();let revisions=0;
+ let history=[],transactionDrafts=[],archivedEdits=[],extensions={}, warning=false,seq=0;const subscribers=new Set();let revisions=0;
  function read(k){try{return JSON.parse(storage.getItem(k)||"null");}catch{warning=true;return null;}}
  function apply(row){if(!row||typeof row.code!=="string")return;const x=lookup.get(row.code);if(!x){archivedEdits.push(clone(row));return;}for(const k of fields)if(valid(k,row[k]))x[k]=clone(row[k]);if(x.count===null&&x.weight===null)x.ok=false;}
  const saved=read(storageKey);const legacy=saved?.schema===1?null:read(legacyKey);const hasLocalData=Boolean(saved?.schema===1||Array.isArray(legacy));
  if(saved?.schema===1&&Array.isArray(saved.products)){
-   saved.products.forEach(apply);if(Array.isArray(saved.archivedEdits))saved.archivedEdits.forEach(apply);
+   extensions=extensionSections(saved);saved.products.forEach(apply);if(Array.isArray(saved.archivedEdits))saved.archivedEdits.forEach(apply);
    if(Array.isArray(saved.history))history=saved.history.filter(x=>x&&typeof x.code==="string"&&Array.isArray(x.changes)&&typeof x.at==="string").slice(-2000);
    if(Array.isArray(saved.transactionDrafts))transactionDrafts=clone(saved.transactionDrafts);
    seq=Number.isSafeInteger(saved.seq)&&saved.seq>=0?saved.seq:history.length;
  }else{if(Array.isArray(legacy))legacy.forEach(apply);}
  let baseline=new Map(items.map(x=>[x.code,snapshot(x)]));
- function exportSnapshot(){return clone({schema:1,products:items,history,transactionDrafts,archivedEdits,seq});}
+ function exportSnapshot(){return clone({...extensions,schema:1,products:items,history,transactionDrafts,archivedEdits,seq});}
  function persist(){revisions++;const state=exportSnapshot();let ok=false;try{storage.setItem(storageKey,JSON.stringify(state));warning=false;ok=true;}catch{warning=true;}for(const cb of subscribers){try{cb(clone(state));}catch{}}return ok;}
  function validateSnapshot(state){
   if(!state||state.schema!==1||!Array.isArray(state.products)||state.products.length!==items.length||!Array.isArray(state.history)||state.history.length>2000||!Array.isArray(state.transactionDrafts)||!Array.isArray(state.archivedEdits)||!Number.isSafeInteger(state.seq)||state.seq<0)throw Error("Unsupported database format");
+  if(Object.keys(state).some(k=>!safeSection(k)))throw Error("Invalid database section");
   const seen=new Set(), ids=new Set();
   for(const p of state.products){if(!p||!lookup.has(p.code)||seen.has(p.code)||!fields.every(k=>valid(k,p[k]))||(p.ok&&p.count===null&&p.weight===null))throw Error("Invalid product record");seen.add(p.code);}
   function idOK(id){if(!Number.isSafeInteger(id)||id<1||id>state.seq||ids.has(id))return false;ids.add(id);return true;}
@@ -46,7 +50,7 @@ function create(records,storage,clock=()=>new Date().toISOString()){
  }
  function replaceSnapshot(state){
   validateSnapshot(state);const copy=clone(state);for(const p of copy.products){const x=lookup.get(p.code);for(const k of fields)x[k]=p[k];}
-  history=copy.history;transactionDrafts=copy.transactionDrafts;archivedEdits=copy.archivedEdits;seq=copy.seq;baseline=new Map(items.map(x=>[x.code,snapshot(x)]));return persist();
+  extensions=extensionSections(copy);history=copy.history;transactionDrafts=copy.transactionDrafts;archivedEdits=copy.archivedEdits;seq=copy.seq;baseline=new Map(items.map(x=>[x.code,snapshot(x)]));return persist();
  }
  function subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn);}
  function commit(kind="inventory-edit"){
