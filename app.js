@@ -1,0 +1,18 @@
+"use strict";
+const $=id=>document.getElementById(id);
+const items=[["10001","示例牛肉 / DEMO BEEF",100,12,950,115],["10002","示例雞肉 / DEMO CHICKEN",75,10,600,80],["10003","示例魚片 / DEMO FISH",44,4,330,30],["10004","示例麵條 / DEMO NOODLES",210,25,480,55],["10005","示例餃子 / DEMO DUMPLINGS",60,3,270,15],["10006","示例海帶 / DEMO SEAWEED",120,20,180,30],["10007","示例調味料 / DEMO SEASONING",80,8,400,40],["10008","示例羊肉 / DEMO LAMB",35,5,350,50]].map(([code,name,sys,inv,sw,iw])=>({code,name,sys,inv,sw,iw,count:null,weight:null,ok:false}));
+let selected=null;
+const visible=()=>items.filter(x=>(x.code+" "+x.name).toLowerCase().includes($("search").value.trim().toLowerCase()));
+const status=s=>$("status").textContent=s;
+function parse(v){if(v.trim()==="")return null;const n=Number(v);if(!Number.isFinite(n)||n<0)throw Error("Enter a nonnegative finite number.");return n;}
+function choose(x){selected=x||null;$("selected").textContent=x?x.code+" "+x.name:"No item selected";$("count").value=x?.count??"";$("weight").value=x?.weight??"";$("ok").checked=!!x?.ok;render();}
+function render(){const body=$("rows");body.replaceChildren();for(const x of visible()){const tr=document.createElement("tr");tr.className=x===selected?"active":"";tr.tabIndex=0;tr.onclick=()=>choose(x);tr.onkeydown=e=>{if(e.target===tr&&(e.key==="Enter"||e.key===" ")){e.preventDefault();choose(x);}};const vals=[x.code,x.name,x.sys,x.inv,x.sys-x.inv,x.count,x.ok?"✓":"",x.sw,x.iw,x.sw-x.iw,x.weight];for(const v of vals){const td=document.createElement("td");td.textContent=v??"";tr.append(td);}body.append(tr);}}
+$("search").oninput=()=>choose(visible().includes(selected)?selected:visible()[0]);$("clear").onclick=()=>{$("search").value="";choose(items[0]);};
+$("apply").onclick=()=>{if(!selected)return;try{const count=parse($("count").value),weight=parse($("weight").value),ok=$("ok").checked;if(ok&&count===null&&weight===null)throw Error("Enter a count or weight before verifying.");Object.assign(selected,{count,weight,ok});render();status("Updated "+selected.code+" in simulation only.");}catch(e){status(e.message);}};
+$("reset").onclick=()=>{if(selected){Object.assign(selected,{count:null,weight:null,ok:false});choose(selected);status("Entry cleared.");}};
+for(const [id,fn] of Object.entries({first:(a,i)=>0,prev:(a,i)=>Math.max(0,i-1),next:(a,i)=>Math.min(a.length-1,i+1),last:(a,i)=>a.length-1}))$(id).onclick=()=>{const a=visible();choose(a[fn(a,a.indexOf(selected))]);};
+const verified=()=>items.filter(x=>x.ok&&(x.count!==null||x.weight!==null));
+const delta=(v,b)=>v===null?"":Number((v-b).toFixed(8));
+$("preview").onclick=()=>{$("summary").textContent=verified().map(x=>x.code+" "+x.name+" | Quantity Δ: "+(delta(x.count,x.sys-x.inv)|| (x.count===null?"N/A":"0"))+" | Weight Δ: "+(delta(x.weight,x.sw-x.iw)||(x.weight===null?"N/A":"0"))).join("\n")||"No verified entries."; $("dialog").showModal();};
+$("export").onclick=()=>{const a=verified();if(!a.length){status("No verified entries.");return;}const csv=[["Simulation","Code","Product","Count","Weight","Quantity delta","Weight delta"],...a.map(x=>["DEMO",x.code,x.name,x.count,x.weight,delta(x.count,x.sys-x.inv),delta(x.weight,x.sw-x.iw)])].map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="simulation-adjustments.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$("year").textContent=new Date().getFullYear();choose(items[0]);
