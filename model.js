@@ -21,18 +21,34 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function create(records,storage,clock=()=>new Date().toISOString()){
  const defaults=records.map(r=>({...clone(r),count:null,weight:null,ok:false}));
  const items=clone(defaults), lookup=new Map(items.map(x=>[x.code,x]));
- let history=[],transactionDrafts=[],archivedEdits=[], warning=false,seq=0;
+ let history=[],transactionDrafts=[],archivedEdits=[], warning=false,seq=0;const subscribers=new Set();let revisions=0;
  function read(k){try{return JSON.parse(storage.getItem(k)||"null");}catch{warning=true;return null;}}
  function apply(row){if(!row||typeof row.code!=="string")return;const x=lookup.get(row.code);if(!x){archivedEdits.push(clone(row));return;}for(const k of fields)if(valid(k,row[k]))x[k]=clone(row[k]);if(x.count===null&&x.weight===null)x.ok=false;}
- const saved=read(storageKey);
+ const saved=read(storageKey);const legacy=saved?.schema===1?null:read(legacyKey);const hasLocalData=Boolean(saved?.schema===1||Array.isArray(legacy));
  if(saved?.schema===1&&Array.isArray(saved.products)){
    saved.products.forEach(apply);if(Array.isArray(saved.archivedEdits))saved.archivedEdits.forEach(apply);
    if(Array.isArray(saved.history))history=saved.history.filter(x=>x&&typeof x.code==="string"&&Array.isArray(x.changes)&&typeof x.at==="string").slice(-2000);
    if(Array.isArray(saved.transactionDrafts))transactionDrafts=clone(saved.transactionDrafts);
    seq=Number.isSafeInteger(saved.seq)&&saved.seq>=0?saved.seq:history.length;
- }else{const old=read(legacyKey);if(Array.isArray(old))old.forEach(apply);}
+ }else{if(Array.isArray(legacy))legacy.forEach(apply);}
  let baseline=new Map(items.map(x=>[x.code,snapshot(x)]));
- function persist(){try{storage.setItem(storageKey,JSON.stringify({schema:1,products:items,history,transactionDrafts,archivedEdits,seq}));warning=false;return true;}catch{warning=true;return false;}}
+ function exportSnapshot(){return clone({schema:1,products:items,history,transactionDrafts,archivedEdits,seq});}
+ function persist(){revisions++;const state=exportSnapshot();let ok=false;try{storage.setItem(storageKey,JSON.stringify(state));warning=false;ok=true;}catch{warning=true;}for(const cb of subscribers){try{cb(clone(state));}catch{}}return ok;}
+ function validateSnapshot(state){
+  if(!state||state.schema!==1||!Array.isArray(state.products)||state.products.length!==items.length||!Array.isArray(state.history)||state.history.length>2000||!Array.isArray(state.transactionDrafts)||!Array.isArray(state.archivedEdits)||!Number.isSafeInteger(state.seq)||state.seq<0)throw Error("Unsupported database format");
+  const seen=new Set(), ids=new Set();
+  for(const p of state.products){if(!p||!lookup.has(p.code)||seen.has(p.code)||!fields.every(k=>valid(k,p[k]))||(p.ok&&p.count===null&&p.weight===null))throw Error("Invalid product record");seen.add(p.code);}
+  function idOK(id){if(!Number.isSafeInteger(id)||id<1||id>state.seq||ids.has(id))return false;ids.add(id);return true;}
+  for(const h of state.history){if(!h||!idOK(h.id)||!lookup.has(h.code)||!["inventory-edit","product-edit"].includes(h.kind)||typeof h.at!=="string"||!Number.isFinite(Date.parse(h.at))||!Array.isArray(h.changes)||!h.changes.length||h.changes.some(c=>!c||!fields.includes(c.field)||!valid(c.field,c.before)||!valid(c.field,c.after)))throw Error("Invalid history record");}
+  for(const d of state.transactionDrafts){if(!d||!idOK(d.id)||!["receipt","invoice"].includes(d.type)||!["draft","cancelled"].includes(d.status)||typeof d.createdAt!=="string"||!Number.isFinite(Date.parse(d.createdAt))||!Array.isArray(d.lines)||!d.lines.length||d.lines.some(l=>!l||!lookup.has(l.code)||!number(l.quantity)||!number(l.weight)||(l.quantity===0&&l.weight===0)))throw Error("Invalid draft record");}
+  for(const a of state.archivedEdits){if(!a||typeof a.code!=="string"||lookup.has(a.code)||a.code.length>60||Object.keys(a).some(k=>k!=="code"&&(!fields.includes(k)||!valid(k,a[k]))))throw Error("Invalid archived record");}
+  return true;
+ }
+ function replaceSnapshot(state){
+  validateSnapshot(state);const copy=clone(state);for(const p of copy.products){const x=lookup.get(p.code);for(const k of fields)x[k]=p[k];}
+  history=copy.history;transactionDrafts=copy.transactionDrafts;archivedEdits=copy.archivedEdits;seq=copy.seq;baseline=new Map(items.map(x=>[x.code,snapshot(x)]));return persist();
+ }
+ function subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn);}
  function commit(kind="inventory-edit"){
   // Compare state only after a user edit; unchanged fields never generate history.
   const at=clock();for(const x of items){const before=baseline.get(x.code),after=snapshot(x);const changes=fields.filter(k=>!same(before[k],after[k])).map(k=>({field:k,before:before[k],after:after[k]}));if(changes.length){history.push({id:++seq,at,kind,code:x.code,changes});baseline.set(x.code,after);}}
@@ -42,7 +58,7 @@ function create(records,storage,clock=()=>new Date().toISOString()){
  function addDraft(type,lines){if(!["receipt","invoice"].includes(type)||!Array.isArray(lines)||!lines.length)throw Error("Invalid draft");const normalized=lines.map(line=>{if(!line||!lookup.has(line.code)||!number(line.quantity,0,2e9)||!number(line.weight,0,2e9)||(line.quantity===0&&line.weight===0))throw Error("Invalid draft line");return {code:line.code,quantity:line.quantity,weight:line.weight};});const draft={id:++seq,type,createdAt:clock(),status:"draft",lines:normalized};transactionDrafts.push(draft);return {draft:clone(draft),persisted:persist()};}
  function cancelDraft(id){const draft=transactionDrafts.find(d=>d.id===id&&d.status==="draft");if(!draft)return false;draft.status="cancelled";return persist();}
  function reset(){for(let i=0;i<items.length;i++)Object.assign(items[i],clone(defaults[i]));history=[];transactionDrafts=[];seq=0;baseline=new Map(items.map(x=>[x.code,snapshot(x)]));return persist();}
- return {items,lookup,commit,updateProduct,addDraft,cancelDraft,reset,persist,get history(){return clone(history);},get transactionDrafts(){return clone(transactionDrafts);},get warning(){return warning;}};
+ return {items,lookup,commit,updateProduct,addDraft,cancelDraft,reset,persist,exportSnapshot,validateSnapshot,replaceSnapshot,subscribe,hasLocalData,get revisions(){return revisions;},get history(){return clone(history);},get transactionDrafts(){return clone(transactionDrafts);},get warning(){return warning;}};
 }
 return {create,valid,storageKey};
 })();
