@@ -7,6 +7,7 @@ en:{brand:"Inventory Simulator",inventory:"Inventory",transactions:"Transactions
 "zh-Hant":{brand:"庫存模擬器",inventory:"庫存",transactions:"交易",products:"貨品",reports:"報表",settings:"設定",windows:"視窗",count:"存貨盤點",current:"現有庫存",adjustments:"盤點調整",history:"庫存紀錄",purchase:"採購單",receiving:"收貨",invoices:"銷售發票",shipments:"未出貨訂單",lookup:"貨品查詢",details:"貨品資料",pricing:"價格",inventoryReport:"庫存報表",shipmentReport:"出貨報表",variance:"差異報表",reset:"重設模擬",language:"語言",min:"最小化",max:"最大化",restore:"還原",close:"關閉",planned:"待開發",code:"貨碼",name:"名稱",system:"系統數字",issued:"已發數字",remaining:"尚存數量",systemWeight:"系統重量",issuedWeight:"已發重量",remainingWeight:"尚存重量",type:"類別",physical:"盤點數量",physicalWeight:"盤點重量",qtyDelta:"數量差異",weightDelta:"重量差異",search:"貨碼前綴",empty:"沒有符合的資料",readOnly:"共用模擬庫存的唯讀檢視",find:"搜尋",showCount:"開啟盤點",rows:" 筆資料",arrange:"排列視窗"}};
 Object.assign(strings.en,{packaging:"Packaging",unitWeight:"Unit weight",cost:"Demo cost (USD)",prices:"Price levels (USD)",price:"Price",edit:"Edit",save:"Save",cancel:"Cancel",invalid:"Invalid field value",saved:"Saved demo product",unsaved:"Saved in memory only",date:"Date / time",change:"Change",kind:"Type",field:"Field",before:"Before",after:"After","inventory-edit":"Inventory edit","product-edit":"Product edit",historyNote:"Local change history — not a record of posted accounting transactions",editNote:"Double-click a row or choose Edit. All prices are synthetic.",sys:"System qty",inv:"Issued qty",sw:"System weight",iw:"Issued weight",countValue:"Physical count",weight:"Physical weight",ok:"Verified"});
 Object.assign(strings["zh-Hant"],{packaging:"包裝",unitWeight:"單位重量",cost:"模擬成本（美元）",prices:"價格等級（美元）",price:"價格",edit:"編輯",save:"儲存",cancel:"取消",invalid:"欄位數值無效",saved:"已儲存模擬貨品",unsaved:"僅儲存在記憶體",date:"日期／時間",change:"變更",kind:"類型",field:"欄位",before:"變更前",after:"變更後","inventory-edit":"庫存編輯","product-edit":"貨品編輯",historyNote:"本機變更紀錄 — 非正式過帳紀錄",editNote:"雙擊資料列或選擇編輯。所有價格均為模擬資料。",sys:"系統數字",inv:"已發數字",sw:"系統重量",iw:"已發重量",countValue:"盤點數量",weight:"盤點重量",ok:"已確認"});
+strings.en.database="Database files";strings["zh-Hant"].database="資料庫檔案";
 const tr=k=>strings[document.documentElement.lang==="en"?"en":"zh-Hant"][k]||k;
 const windows=new Map();let z=10,active=null;
 const groups=[
@@ -14,14 +15,14 @@ const groups=[
 ["transactions",["purchase","receiving","invoices","shipments"]],
 ["products",["lookup","details","pricing"]],
 ["reports",["inventoryReport","shipmentReport","variance"]],
-["settings",["language","reset"]],
+["settings",["language","database","reset"]],
 ["windows",["arrange"]]];
-const enabled=new Set(["current","count","lookup","details","pricing","history","variance","language","reset","arrange"]);
+const enabled=new Set(["current","count","lookup","details","pricing","history","variance","language","database","reset","arrange"]);
 function el(tag,cls,text){const a=document.createElement(tag);if(cls)a.className=cls;if(text!==undefined)a.textContent=text;return a;}
 function btn(label,fn){const b=el("button","",label);b.type="button";b.addEventListener("click",fn);return b;}
 function closeMenus(){for(const d of bar.querySelectorAll("details"))d.open=false;}
 function menu(){bar.replaceChildren();for(const [group,list] of groups){const d=el("details"),s=el("summary","",tr(group)),box=el("div","menu-list");d.append(s,box);for(const id of list){const b=btn(tr(id)+(enabled.has(id)?"":" · "+tr("planned")),()=>{closeMenus();action(id);});b.disabled=!enabled.has(id);box.append(b);}d.addEventListener("toggle",()=>{if(d.open)for(const other of bar.querySelectorAll("details"))if(other!==d)other.open=false;});bar.append(d);}}
-function action(id){if(id==="language"){document.getElementById("language").focus();return;}if(id==="reset"){document.getElementById("wipe").click();return;}if(id==="arrange"){arrange();return;}open(id);}
+function action(id){if(id==="database"){DatabaseFiles.open();return;}if(id==="language"){document.getElementById("language").focus();return;}if(id==="reset"){document.getElementById("wipe").click();return;}if(id==="arrange"){arrange();return;}open(id);}
 function top(id){const w=windows.get(id);if(!w||w.node.hidden)return;active=id;for(const [key,v] of windows)v.node.classList.toggle("focused",key===id);w.node.style.zIndex=String(++z);renderTasks();}
 function chooseTop(){const visible=[...windows.values()].filter(w=>!w.node.hidden).sort((a,b)=>Number(b.node.style.zIndex)-Number(a.node.style.zIndex));active=null;if(visible.length)top(visible[0].id);else renderTasks();}
 function renderTasks(){tasks.replaceChildren();for(const w of windows.values()){if(w.closed)continue;const b=btn(tr(w.id),()=>{if(!w.node.hidden&&active===w.id){minimize(w);}else open(w.id);});b.classList.toggle("active",active===w.id&&!w.node.hidden);b.classList.toggle("minimized",w.node.hidden);tasks.append(b);}}
