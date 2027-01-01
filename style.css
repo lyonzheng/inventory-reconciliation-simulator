@@ -13,3 +13,5 @@
 @media(max-width:650px){#workspace{min-height:690px}.desktop-window{max-width:calc(100% - 8px)}.desktop-brand{flex-wrap:wrap}.menu-list{min-width:175px}}
 
 .product-editor{width:min(470px,95vw);max-height:90vh;overflow:auto}.product-form{padding:10px;display:grid;gap:6px}.product-form label{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:8px}.product-form input,.product-form select{width:100%;min-width:0}.product-form .toolbar{justify-content:flex-end;padding:6px 0}.editor-error{color:#9e1b1b;min-height:16px}.price-window table,html[lang="en"] .price-window table{min-width:1100px}.desktop-window[data-window="history"] td{white-space:normal;text-align:left;vertical-align:top}.desktop-window[data-window="history"] table{table-layout:auto}.desktop-window[data-window="history"] td:nth-child(1){white-space:nowrap}
+
+#database-status{padding:3px 8px;border-top:1px solid #c8c5b8;color:#244b75;min-height:19px}#database-dialog{width:min(520px,95vw)}#database-dialog .db-message{font-weight:bold;margin:0;padding:7px 10px}#database-dialog .toolbar{justify-content:flex-start}
