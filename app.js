@@ -4,8 +4,8 @@ const translations={"en":{"title":"Inventory Reconciliation","language":"Languag
 let lang="zh-Hant";try{if(localStorage.getItem(key+"-language")==="en")lang="en";}catch{}
 const t=k=>translations[lang][k]??k;
 function translate(){document.documentElement.lang=lang;document.title=t("title")+" — Simulator";$("language").value=lang;for(const el of document.querySelectorAll("[data-i18n]"))el.textContent=t(el.dataset.i18n);for(const el of document.querySelectorAll("[data-aria]"))el.setAttribute("aria-label",t(el.dataset.aria));$("search").setAttribute("aria-label",t("search"));$("search").placeholder=t("search")+" · 10000";$("category").setAttribute("aria-label",t("category"));}
-const names=[["牛肉","BEEF"],["雞肉","CHICKEN"],["魚片","FISH"],["麵條","NOODLES"],["餃子","DUMPLINGS"],["海帶","SEAWEED"],["調味料","SEASONING"],["羊肉","LAMB"]];
-const items=Array.from({length:2000},(_,i)=>{const n=names[i%8];return {code:String(10000+i),name:"示例"+n[0]+" DEMO "+n[1]+" "+(i+1),sys:i%17===0?-5:(i*13)%250,inv:i%23,sw:((i*71)%12000)/10,iw:(i%37)*1.5,category:i%3?"MW":"MF",count:null,weight:null,ok:false};});
+// The default catalog is loaded from data.js before this script.
+const items=INVENTORY_DATA.map(record=>({...record,count:null,weight:null,ok:false}));
 const balanceKeys=["sys","inv","sw","iw"];const original=new Map(items.map(x=>[x.code,Object.fromEntries(balanceKeys.map(k=>[k,x[k]]))]));
 const map=new Map(items.map(x=>[x.code,x]));let selected=items[0],shown=[],offset=0;const pageSize=100;
 const fmt=n=>n===null?"":n<0?"("+Math.abs(n)+")":String(n);
@@ -15,8 +15,9 @@ function parseBalance(v){if(!/^[+-]?(?:\d+(?:\.\d{1,6})?|\.\d{1,6})$/.test(v.tri
 function setBalance(x,id,n){const f=balanceFields[id];if(f==="remainingQty")x.sys=round(n+x.inv);else if(f==="remainingWeight")x.sw=round(n+x.iw);else x[f]=n;x.ok=false;}
 function balanceChanged(x){return balanceKeys.some(k=>x[k]!==original.get(x.code)[k]);}const status=s=>$("status").textContent=s;
 function parse(v){if(!v.trim())return null;if(!/^\d+(?:\.\d+)?$/.test(v.trim()))throw Error(t("invalid"));const n=Number(v);if(!Number.isFinite(n))throw Error(t("invalid"));return n;}
-function save(){try{localStorage.setItem(key,JSON.stringify(items.filter(x=>x.count!==null||x.weight!==null||x.ok||balanceChanged(x)).map(({code,count,weight,ok,sys,inv,sw,iw})=>({code,count,weight,ok,sys,inv,sw,iw}))));}catch{status(t("memory"));}}
-try{const data=JSON.parse(localStorage.getItem(key)||"[]");for(const r of data){const x=map.get(r.code);if(x&&[r.count,r.weight].every(v=>v===null||typeof v==="number"&&Number.isFinite(v)&&v>=0)){for(const k of balanceKeys)if(typeof r[k]==="number"&&Number.isFinite(r[k])&&Math.abs(r[k])<=1e9+1e9)x[k]=r[k];x.count=r.count;x.weight=r.weight;x.ok=!!r.ok&&(r.count!==null||r.weight!==null);}}}catch{}
+let archivedEdits=[];
+function save(){try{localStorage.setItem(key,JSON.stringify([...archivedEdits,...items.filter(x=>x.count!==null||x.weight!==null||x.ok||balanceChanged(x)).map(({code,count,weight,ok,sys,inv,sw,iw})=>({code,count,weight,ok,sys,inv,sw,iw}))]));}catch{status(t("memory"));}}
+try{const data=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(data))archivedEdits=data.filter(r=>r&&typeof r.code==="string"&&!map.has(r.code));for(const r of data){const x=map.get(r.code);if(x&&[r.count,r.weight].every(v=>v===null||typeof v==="number"&&Number.isFinite(v)&&v>=0)){for(const k of balanceKeys)if(typeof r[k]==="number"&&Number.isFinite(r[k])&&Math.abs(r[k])<=1e9+1e9)x[k]=r[k];x.count=r.count;x.weight=r.weight;x.ok=!!r.ok&&(r.count!==null||r.weight!==null);}}}catch{}
 function matches(x){return (!$("category").value||x.category===$("category").value)&&(!$("onlyOK").checked||x.ok);}
 function queryMatch(x){return x.code.toUpperCase().startsWith($("search").value.trim().toUpperCase());}
 function details(){const x=selected;for(const [id,v] of Object.entries({sq:x?.sys,iq:x?.inv,rq:x?round(x.sys-x.inv):null,sw:x?.sw,iw:x?.iw,rw:x?round(x.sw-x.iw):null})){$(id).value=v==null?"":String(v);$(id).disabled=!x;}$("count").value=x?.count??"";$("weight").value=x?.weight??"";$("position").textContent=x?(shown.indexOf(x)+1)+" / "+shown.length:"0 / "+shown.length;}
