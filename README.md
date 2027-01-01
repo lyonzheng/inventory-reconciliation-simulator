@@ -1,4 +1,4 @@
-# Inventory Reconciliation Simulator v1.0
+# Inventory Reconciliation Simulator v2.0
 
 Static offline simulator. Open index.html or deploy main/root with GitHub Pages. Reconciliation-only layout based on sampled demo frames at 4:30–9:00: compact grid, search, count and weight cells, OK flags, lower totals, navigation and simulated posting dialog. 50 invented products; browser-local count persistence. F3/F5 and Enter navigation are simulator approximations, not verified native K-Tech shortcuts. Earlier v0.42 and below: posting never changes balances. v1.0 changes synthetic balances only (see below). No real company data, server access, or external dependencies. Do not commit company data to this public repository. Browser testing remains pending.
 
@@ -40,3 +40,20 @@ All menu modules are now enabled, with the existing classic desktop workspace an
 - All stock, drafts, posted documents, dates, statuses, history, and product edits are saved in the single writable database.json snapshot through the existing linked-file workflow; the universal database manifest remains the registry. Older snapshots without document dates remain readable. Browser storage is the fallback. GitHub Pages cannot write to remote GitHub; do not commit real business data.
 
 Calculation assumptions (including reserve-on-invoice, full-order receiving/shipment, and negative count adjustments) are simulator rules, not verified against K-Tech. No exact proprietary UI clone is intended. Native video comparison and interactive browser acceptance testing are still needed; the local environment has no working Chromium executable. Run `node tests/test_workflows.cjs` from repository root for the automated model suite. For browser acceptance, install Playwright and its Chromium browser, serve the repo with `python -m http.server 8765`, then run `node tests/test_browser.cjs` (optional `CHROMIUM_PATH`). The count grid also offers an original right-click menu on non-input cells for verifying or clearing counts. 
+
+## v2.0 — Workflow refinement (v1.2–v1.5 combined)
+
+The reference is the supplied 12:59 recording. No company names, records, credentials, product descriptions or prices from that recording are used in the simulator. The classic simulator interface remains visually distinct.
+
+| Reference interval | Observed functionality | Simulator behavior |
+| --- | --- | --- |
+| 1:11–1:40 | Invoice editor, product selection, list with dates and amounts | Fictional customer, document date/reference, editable line quantity/weight, price basis, A–I price levels and calculated totals; draft editing and document details |
+| 2:20 | PO detail: supplier, dates, quantity, weight, unit price, amount, save | Fictional supplier, expected date, price/cost defaults, draft editing, F10 save, F8 recalculation |
+| 4:30–9:40 | Count grid with zero filter, selected-row summary, OK flags, negative count, outstanding panel | Zero-balance filter, auto-verification on count entry (can uncheck), signed counts, read-only outstanding demo invoice summary, keyboard row navigation. Prefix filtering retained per user request; the original can show rows outside the entered code prefix. |
+| 10:20–11:40 | Product lookup by code or description, cost and nine price levels, PO list with status | Code/description filter, nine editable levels, document status filters and detail view |
+
+The observed remaining-balance values sometimes differ from the simple system-minus-issued calculation. The original accounting rules, exact posting effects, filter meaning and partial completion semantics are not established by these frames. The simulator keeps the documented v1.0 accounting convention, with independently entered quantity and weight. Partial receipts and shipments are simulator extensions: cumulative progress per line, validated against remaining quantities, and one-click complete-all. Close remainder cancels unreceived PO quantities or releases the unshipped invoice reservation; completed stock movements are not reversed. The model does not implement original-system accounting, tax, credit, payment, full returns or unrestricted reversals. These are not represented as verified native features.
+
+Each synthetic document stores its counterparty, dates, reference, unit pricing, line completion and event history in the same `database.json` snapshot. Legacy v1.0 records remain readable; completed totals are inferred for old received/shipped documents. Repository manifest loading, import/export and local linked-file persistence are retained. Report totals for shipments now represent completed quantities/weights, not ordered quantities. No real system access or GitHub writeback from the static webpage.
+
+Validation: `node tests/test_workflows.cjs` and `node tests/test_v2.cjs` from the repository root. The browser test is run against the deployed v2.0 after publication. Printing and file linking depend on browser capabilities.
