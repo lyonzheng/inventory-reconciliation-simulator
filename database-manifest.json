@@ -10,7 +10,8 @@
         "history",
         "transactionDrafts",
         "archivedEdits",
-        "seq"
+        "seq",
+        "adjustmentBatches"
       ]
     }
   ]
