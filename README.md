@@ -57,3 +57,10 @@ The observed remaining-balance values sometimes differ from the simple system-mi
 Each synthetic document stores its counterparty, dates, reference, unit pricing, line completion and event history in the same `database.json` snapshot. Legacy v1.0 records remain readable; completed totals are inferred for old received/shipped documents. Repository manifest loading, import/export and local linked-file persistence are retained. Report totals for shipments now represent completed quantities/weights, not ordered quantities. No real system access or GitHub writeback from the static webpage.
 
 Validation: `node tests/test_workflows.cjs` and `node tests/test_v2.cjs` from the repository root. The browser test is run against the deployed v2.0 after publication. Printing and file linking depend on browser capabilities.
+
+
+## v2.0.1 — Keyboard cell confirmation
+
+- In the physical count grid, Enter saves the value and selects the same column on the next row; Shift+Enter saves and moves up. Space saves the value and stays in the current cell. Invalid input is rejected without moving the selection. Numeric entry (including signed counts and zero) still follows the simulator's existing validation rules.
+- Enter or Space can confirm the OK checkbox (the checkbox keeps its native Space behavior). Both keys also confirm the lower balance and physical-count fields. Neither key posts inventory adjustments; posting still requires its separate confirmation dialog.
+- Run `node tests/test_keyboard.cjs` with the same local HTTP server and Playwright configuration as the browser suite.
