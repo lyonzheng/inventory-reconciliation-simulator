@@ -1305,5 +1305,6 @@
   "history": [],
   "transactionDrafts": [],
   "archivedEdits": [],
-  "seq": 0
+  "seq": 0,
+  "adjustmentBatches": []
 }
